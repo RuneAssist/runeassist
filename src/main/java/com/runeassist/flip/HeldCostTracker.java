@@ -22,6 +22,7 @@ public class HeldCostTracker
 {
     private static final String GROUP = "runeassistflip";
     private static final String KEY_PREFIX = "heldcost_";
+    private static final String BANK_PREFIX = "heldbank_";
 
     @Inject private ConfigManager configManager;
     @Inject private Gson gson;
@@ -235,6 +236,30 @@ public class HeldCostTracker
             configManager.setConfiguration(GROUP, configKey(displayName), gson.toJson(out));
         }
         catch (Exception e) { log.warn("held-cost save failed", e); }
+    }
+
+    public void rememberBank(String displayName, Map<Integer, Long> bank)
+    {
+        if (displayName == null || displayName.isEmpty() || bank == null || configManager == null) return;
+        Map<String, Long> out = new HashMap<>();
+        for (Integer id : held(displayName).keySet()) if (bank.getOrDefault(id, 0L) > 0) out.put(String.valueOf(id), bank.get(id));
+        String key = BANK_PREFIX + Persistance.hashDisplayName(displayName), json = gson.toJson(out);
+        if (!json.equals(configManager.getConfiguration(GROUP, key))) configManager.setConfiguration(GROUP, key, json);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<Integer, Long> lastSeenBank(String displayName)
+    {
+        if (displayName == null || displayName.isEmpty() || configManager == null) return null;
+        try
+        {
+            Map<String, Object> saved = (Map<String, Object>) gson.fromJson(configManager.getConfiguration(GROUP, BANK_PREFIX + Persistance.hashDisplayName(displayName)), Map.class);
+            if (saved == null) return null;
+            Map<Integer, Long> bank = new HashMap<>();
+            for (Map.Entry<String, Object> e : saved.entrySet()) bank.put(Integer.parseInt(e.getKey()), ((Number) e.getValue()).longValue());
+            return bank;
+        }
+        catch (Exception e) { return null; }
     }
 
     private static String configKey(String displayName)

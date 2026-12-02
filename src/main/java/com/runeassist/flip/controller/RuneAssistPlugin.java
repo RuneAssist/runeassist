@@ -274,6 +274,9 @@ public class RuneAssistPlugin extends Plugin {
 			bankStateRS.onGameTick();
 			clientThread.invokeLater(() -> highlightController.redraw());
 		}
+		if (bankChanged && client.getLocalPlayer() != null) {
+			heldCostTracker.rememberBank(client.getLocalPlayer().getName(), Inventory.fromRunelite(event.getItemContainer(), client).getItemAmounts());
+		}
 		if (bankChanged && playerLocationController.isNearGE()) {
 			suggestionManager.setSuggestionNeeded(true);
 		}
