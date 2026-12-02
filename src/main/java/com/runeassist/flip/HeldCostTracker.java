@@ -22,6 +22,7 @@ public class HeldCostTracker
 {
     private static final String GROUP = "runeassistflip";
     private static final String KEY_PREFIX = "heldcost_";
+    private static final String BANK_PREFIX = "heldbank_";
 
     @Inject private ConfigManager configManager;
     @Inject private Gson gson;
@@ -235,6 +236,44 @@ public class HeldCostTracker
             configManager.setConfiguration(GROUP, configKey(displayName), gson.toJson(out));
         }
         catch (Exception e) { log.warn("held-cost save failed", e); }
+    }
+
+    public void rememberBank(String displayName, Map<Integer, Long> bank)
+    {
+        if (displayName == null || displayName.isEmpty() || bank == null || configManager == null) return;
+        String key = BANK_PREFIX + Persistance.hashDisplayName(displayName);
+        String out = encodeBank(held(displayName).keySet(), bank);
+        if (!out.equals(configManager.getConfiguration(GROUP, key))) configManager.setConfiguration(GROUP, key, out);
+    }
+
+    public Map<Integer, Long> lastSeenBank(String displayName)
+    {
+        if (displayName == null || displayName.isEmpty() || configManager == null) return null;
+        return decodeBank(configManager.getConfiguration(GROUP, BANK_PREFIX + Persistance.hashDisplayName(displayName)));
+    }
+
+    static String encodeBank(Iterable<Integer> held, Map<Integer, Long> bank)
+    {
+        StringBuilder out = new StringBuilder("1");
+        for (Integer id : held)
+        {
+            Long qty = bank.get(id);
+            if (qty != null && qty > 0) out.append(',').append(id).append(':').append(qty);
+        }
+        return out.toString();
+    }
+
+    static Map<Integer, Long> decodeBank(String saved)
+    {
+        if (saved == null || !saved.startsWith("1")) return null;
+        Map<Integer, Long> bank = new HashMap<>();
+        for (String part : saved.substring(1).split(","))
+        {
+            int at = part.indexOf(':');
+            if (at > 0) try { bank.put(Integer.parseInt(part.substring(0, at)), Long.parseLong(part.substring(at + 1))); }
+            catch (NumberFormatException ignored) { }
+        }
+        return bank;
     }
 
     private static String configKey(String displayName)

@@ -87,12 +87,13 @@ public class RuneAssistSuggestionSource
         final Map<Integer, SavedOffer> savedOffers = readSavedOffers(client.getAccountHash(), offersBySlot);
         final Map<Integer, long[]> held = heldCostTracker.held(displayName);
         final ItemContainer currentInventory = client.getItemContainer(InventoryID.INVENTORY);
-        final ItemContainer lastSeenBank = client.getItemContainer(InventoryID.BANK);
+        final ItemContainer openBank = client.getItemContainer(InventoryID.BANK);
+        final Map<Integer, Long> lastSeenBank = openBank != null ? Inventory.fromRunelite(openBank, client).getItemAmounts() : heldCostTracker.lastSeenBank(displayName);
         final boolean loginOk = osrsLoginManager.isValidLoginState() && !osrsLoginManager.hasJustLoggedIn();
         final InventoryAvailabilitySnapshot availability = InventoryAvailabilitySnapshot.from(held,
             Inventory.fromRunelite(currentInventory, client).getItemAmounts(),
             currentInventory != null && loginOk,
-            Inventory.fromRunelite(lastSeenBank, client).getItemAmounts(),
+            lastSeenBank,
             lastSeenBank != null && loginOk);
         final long coins = inventoryCoins();
         final OwnedModifySnapshot ownedModifySnap = computeOwnedModify();
