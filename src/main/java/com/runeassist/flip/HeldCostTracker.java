@@ -241,39 +241,25 @@ public class HeldCostTracker
     public void rememberBank(String displayName, Map<Integer, Long> bank)
     {
         if (displayName == null || displayName.isEmpty() || bank == null || configManager == null) return;
-        String key = BANK_PREFIX + Persistance.hashDisplayName(displayName);
-        String out = encodeBank(held(displayName).keySet(), bank);
-        if (!out.equals(configManager.getConfiguration(GROUP, key))) configManager.setConfiguration(GROUP, key, out);
+        Map<String, Long> out = new HashMap<>();
+        for (Integer id : held(displayName).keySet()) if (bank.getOrDefault(id, 0L) > 0) out.put(String.valueOf(id), bank.get(id));
+        String key = BANK_PREFIX + Persistance.hashDisplayName(displayName), json = gson.toJson(out);
+        if (!json.equals(configManager.getConfiguration(GROUP, key))) configManager.setConfiguration(GROUP, key, json);
     }
 
+    @SuppressWarnings("unchecked")
     public Map<Integer, Long> lastSeenBank(String displayName)
     {
         if (displayName == null || displayName.isEmpty() || configManager == null) return null;
-        return decodeBank(configManager.getConfiguration(GROUP, BANK_PREFIX + Persistance.hashDisplayName(displayName)));
-    }
-
-    static String encodeBank(Iterable<Integer> held, Map<Integer, Long> bank)
-    {
-        StringBuilder out = new StringBuilder("1");
-        for (Integer id : held)
+        try
         {
-            Long qty = bank.get(id);
-            if (qty != null && qty > 0) out.append(',').append(id).append(':').append(qty);
+            Map<String, Object> saved = (Map<String, Object>) gson.fromJson(configManager.getConfiguration(GROUP, BANK_PREFIX + Persistance.hashDisplayName(displayName)), Map.class);
+            if (saved == null) return null;
+            Map<Integer, Long> bank = new HashMap<>();
+            for (Map.Entry<String, Object> e : saved.entrySet()) bank.put(Integer.parseInt(e.getKey()), ((Number) e.getValue()).longValue());
+            return bank;
         }
-        return out.toString();
-    }
-
-    static Map<Integer, Long> decodeBank(String saved)
-    {
-        if (saved == null || !saved.startsWith("1")) return null;
-        Map<Integer, Long> bank = new HashMap<>();
-        for (String part : saved.substring(1).split(","))
-        {
-            int at = part.indexOf(':');
-            if (at > 0) try { bank.put(Integer.parseInt(part.substring(0, at)), Long.parseLong(part.substring(at + 1))); }
-            catch (NumberFormatException ignored) { }
-        }
-        return bank;
+        catch (Exception e) { return null; }
     }
 
     private static String configKey(String displayName)
